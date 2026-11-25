@@ -13,6 +13,7 @@ import {
   Button,
   Checkbox,
   FormControlLabel,
+  FormLabel,
   IconButton,
   InputAdornment,
   MenuItem,
@@ -27,10 +28,14 @@ import {
 } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
 import CalendarMonthOutlinedIcon from "@mui/icons-material/CalendarMonthOutlined";
+import MedicalInformationOutlinedIcon from "@mui/icons-material/MedicalInformationOutlined";
+import PregnantWomanOutlinedIcon from "@mui/icons-material/PregnantWomanOutlined";
+import FamilyRestroomOutlinedIcon from "@mui/icons-material/FamilyRestroomOutlined";
+import VaccinesOutlinedIcon from "@mui/icons-material/VaccinesOutlined";
+import WarningAmberOutlinedIcon from "@mui/icons-material/WarningAmberOutlined";
 
 // ----- Type definitions — crs.types.ts -----
 export type YesNo = "yes" | "no" | null;
-export type ChildStatus = "alive" | "dead";
 export type BirthWeightUnit = "kg" | "lb";
 
 export interface CongenitalHeartDiseaseTypes {
@@ -84,9 +89,6 @@ export interface CRSClinicalInformation {
 export interface CRSBasicMaternalInformation {
   motherAge: string;
   previousPregnancies: string;
-  vaccinatedAgainstRubella: YesNo;
-  rubellaVaccinationDate: string;
-  compact?: boolean;
 }
 
 // Maternal History - Exposure During Pregnancy
@@ -104,18 +106,11 @@ export interface CRSMaternalHistory {
   basicInformation: CRSBasicMaternalInformation;
 }
 
-// CRS Vaccination History Full Form Data
-export interface CRSCaseVaccinationHistory {
-  vaccinationHistoryAvailable: boolean;
-  vaccinatedAgainstRubella: YesNo;
-  rubellaVaccinationDate: string;
-}
-
-// CRS Form Data Full Form Data
+// The Measles vaccination-history component belongs to the host Facility Portal.
+// Its data is deliberately NOT duplicated in this CRS-specific form state.
 export interface CRSFormData {
   clinicalInformation: CRSClinicalInformation;
   maternalHistory: CRSMaternalHistory;
-  caseVaccinationHistory: CRSCaseVaccinationHistory;
 }
 
 // ----- Initial data and question options — crs.constants.ts -----
@@ -140,7 +135,7 @@ export const initialCRSFormData: CRSFormData = {
       birthWeight: "",
       birthWeightUnit: "kg",
       // status: "alive",
-      isChildDead: null,
+      isChildDead: "no", // OFF initially; Date of Death becomes mandatory only when ON.
       dateOfDeath: "",
     },
     groupB: {
@@ -157,23 +152,16 @@ export const initialCRSFormData: CRSFormData = {
   },
   maternalHistory: {
     exposureDuringPregnancy: {
-      exposedToRashIllness: null,
+      exposedToRashIllness: "no", // OFF initially; pregnancy month is mandatory only when ON.
       exposurePregnancyMonth: "",
       rubellaLaboratoryConfirmed: null,
-      maternalRashIllness: null,
+      maternalRashIllness: "no", // OFF by default; ON is "yes".
       maternalRashPregnancyMonth: "",
     },
     basicInformation: {
       motherAge: "",
       previousPregnancies: "",
-      vaccinatedAgainstRubella: null,
-      rubellaVaccinationDate: "",
     },
-  },
-  caseVaccinationHistory: {
-    vaccinationHistoryAvailable: false,
-    vaccinatedAgainstRubella: null,
-    rubellaVaccinationDate: "",
   },
 };
 
@@ -199,17 +187,46 @@ export const groupBOptions = [
   { key: "otherAbnormalities", label: "Other Abnormalities" },
 ] as const;
 
+// Shared design tokens: one location for all CRS typography sizing and weights.
+export const CRS_FONT_SIZE = {
+  helper: 12,
+  small: 13,
+  body: 14,
+  cardTitle: 16,
+  sectionTitle: 20,
+  pageTitle: 18,
+} as const;
+
+export const CRS_FONT_WEIGHT = {
+  regular: 400,
+  medium: 500,
+  semibold: 600,
+  bold: 700,
+} as const;
+
+const requiredLabelSx = {
+  display: "block",
+  color: "#0f172a",
+  fontSize: CRS_FONT_SIZE.body,
+  fontWeight: CRS_FONT_WEIGHT.semibold,
+  "& .MuiFormLabel-asterisk": {
+    color: "#d32f2f",
+    marginLeft: "4px",
+  },
+  "&.Mui-focused": { color: "#0f172a" },
+} as const;
+
 // ----- Shared TextField styles — crs.styles.ts -----
 export const compactTextFieldSx = {
   "& .MuiInputBase-root": {
-    fontSize: "0.875rem",
+    fontSize: CRS_FONT_SIZE.body,
   },
   "& .MuiInputLabel-root": {
-    fontSize: "0.875rem",
+    fontSize: CRS_FONT_SIZE.body,
   },
   "& .MuiFormHelperText-root": {
     marginLeft: 0,
-    fontSize: "0.75rem",
+    fontSize: CRS_FONT_SIZE.helper,
   },
 };
 
@@ -229,12 +246,41 @@ export const whiteTextFieldSx = {
     },
   },
   "& .MuiInputBase-input": {
-    fontSize: "0.875rem",
+    fontSize: CRS_FONT_SIZE.body,
   },
   "& .MuiFormHelperText-root": {
     marginLeft: 0,
   },
 };
+
+// The maternal rash switch starts OFF ("no") and is ON only for "yes".
+// Group A must have five answered questions before screening can exclude a case.
+// Group B appears only when all five have answers and at least one is Yes.
+export function getCRSScreeningState(data: CRSFormData) {
+  const groupA = data.clinicalInformation.groupA;
+  const answers: YesNo[] = [
+    groupA.congenitalHeartDisease,
+    groupA.cataract,
+    groupA.congenitalGlaucoma,
+    groupA.pigmentaryRetinopathy,
+    groupA.hearingImpairment,
+  ];
+  const allAnswered = answers.every((answer) => answer !== null);
+  const anyYes = answers.some((answer) => answer === "yes");
+  const allNo = allAnswered && answers.every((answer) => answer === "no");
+  const rash = data.maternalHistory.exposureDuringPregnancy.maternalRashIllness;
+
+  return {
+    allAnswered,
+    anyYes,
+    allNo,
+    showGroupB: allAnswered && anyYes,
+    notConfirmed: allNo && rash === "no",
+  };
+}
+
+export const CRS_SCREENING_MESSAGE =
+  "Based on the recorded findings, the child has none of the five Group A features and the mother did not report a maculopapular rash illness with fever during pregnancy. Under this form's screening rule, the suspected case does not meet the specified CRS screening criteria. This is not a definitive clinical diagnosis.";
 
 // ----- Validation — crsValidation.ts -----
 function isValidDateFormat(value: string): boolean {
@@ -327,11 +373,7 @@ export interface CRSValidationErrors {
     basicInformation: {
       motherAge?: string;
       previousPregnancies?: string;
-      rubellaVaccinationDate?: string;
     };
-  };
-  caseVaccinationHistory: {
-    rubellaVaccinationDate?: string;
   };
 }
 
@@ -351,7 +393,6 @@ function createEmptyErrors(): CRSValidationErrors {
       exposureDuringPregnancy: {},
       basicInformation: {},
     },
-    caseVaccinationHistory: {},
   };
 }
 
@@ -391,12 +432,6 @@ function containsError(value: unknown): boolean {
   return false;
 }
 
-function requiredDateError(value: string): string | undefined {
-  return value.trim()
-    ? validateDateValue(value)
-    : "Vaccination date is required.";
-}
-
 function pregnancyMonthError(value: string): string | undefined {
   if (!value) return "Month during pregnancy is required.";
   if (!isValidPregnancyMonth(value))
@@ -406,10 +441,15 @@ function pregnancyMonthError(value: string): string | undefined {
 
 export function validateCRSForm(formData: CRSFormData): CRSValidationResult {
   const errors = createEmptyErrors();
+  const screening = getCRSScreeningState(formData);
   const { groupA, birthDetails, groupB } = formData.clinicalInformation;
   const { exposureDuringPregnancy: exposure, basicInformation: basic } =
     formData.maternalHistory;
-  const vaccination = formData.caseVaccinationHistory;
+
+  if (screening.notConfirmed) {
+    // This pathway is stopped by screening. Hidden/unnecessary fields are not validated.
+    return { errors, isValid: false };
+  }
 
   if (
     groupA.congenitalHeartDisease === "yes" &&
@@ -435,7 +475,9 @@ export function validateCRSForm(formData: CRSFormData): CRSValidationResult {
     if (error) errors.clinicalInformation.birthDetails.dateOfDeath = error;
   }
 
+  // Do not validate Group B until it is actually visible.
   if (
+    screening.showGroupB &&
     groupB.otherAbnormalities === "yes" &&
     !groupB.otherAbnormalitiesDescription.trim()
   ) {
@@ -468,18 +510,6 @@ export function validateCRSForm(formData: CRSFormData): CRSValidationResult {
       "Number of previous pregnancies must be between 0 and 12.";
   }
 
-  if (basic.vaccinatedAgainstRubella === "yes") {
-    const error = requiredDateError(basic.rubellaVaccinationDate);
-    if (error) basicErrors.rubellaVaccinationDate = error;
-  }
-
-  if (vaccination.vaccinationHistoryAvailable) {
-    if (vaccination.vaccinatedAgainstRubella === "yes") {
-      const error = requiredDateError(vaccination.rubellaVaccinationDate);
-      if (error) errors.caseVaccinationHistory.rubellaVaccinationDate = error;
-    }
-  }
-
   return { errors, isValid: !containsError(errors) };
 }
 
@@ -497,10 +527,11 @@ function getCRSSubmissionErrors(
   const missingChoice = (value: YesNo) =>
     value === null ? "Please select Yes or No." : undefined;
 
-  const { groupA, groupB, birthDetails } = data.clinicalInformation;
-  const { basicInformation: basic, exposureDuringPregnancy: exposure } =
-    data.maternalHistory;
-  const vaccination = data.caseVaccinationHistory;
+  const screening = getCRSScreeningState(data);
+  if (screening.notConfirmed) return result;
+
+  const { groupA, groupB } = data.clinicalInformation;
+  const { exposureDuringPregnancy: exposure } = data.maternalHistory;
   const clinicalErrors = errors.clinicalInformation;
   const maternalErrors = errors.maternalHistory;
 
@@ -521,25 +552,27 @@ function getCRSSubmissionErrors(
   for (const { key } of groupAQuestions) {
     add(`groupA.${key}`, missingChoice(groupA[key]));
   }
-  for (const { key } of groupBOptions) {
-    add(`groupB.${key}`, missingChoice(groupB[key]));
-  }
-  add(
-    "groupB.otherAbnormalitiesDescription",
-    clinicalErrors.groupB.otherAbnormalitiesDescription,
-  );
-  add("birthDetails.birthWeight", clinicalErrors.birthDetails.birthWeight);
-  add("birthDetails.dateOfDeath", clinicalErrors.birthDetails.dateOfDeath);
 
+  // This is why hidden Group B cards can no longer cause submit-time errors.
+  if (screening.showGroupB) {
+    for (const { key } of groupBOptions) {
+      add(`groupB.${key}`, missingChoice(groupB[key]));
+    }
+    add(
+      "groupB.otherAbnormalitiesDescription",
+      clinicalErrors.groupB.otherAbnormalitiesDescription,
+    );
+  }
+
+  add("birthDetails.birthWeight", clinicalErrors.birthDetails.birthWeight);
+  // The child-death switch is optional and starts OFF; only Date of Death is required when ON.
+  add("birthDetails.dateOfDeath", clinicalErrors.birthDetails.dateOfDeath);
   add("maternal.motherAge", maternalErrors.basicInformation.motherAge);
   add(
     "maternal.previousPregnancies",
     maternalErrors.basicInformation.previousPregnancies,
   );
-  add(
-    "maternal.rubellaVaccinationDate",
-    maternalErrors.basicInformation.rubellaVaccinationDate,
-  );
+
   for (const { key, monthKey } of exposureQuestions) {
     if (exposure[key] === "yes") {
       add(
@@ -553,14 +586,6 @@ function getCRSSubmissionErrors(
       "maternal.rubellaLaboratoryConfirmed",
       missingChoice(exposure.rubellaLaboratoryConfirmed),
     );
-  }
-  if (vaccination.vaccinationHistoryAvailable) {
-    if (vaccination.vaccinatedAgainstRubella === "yes") {
-      add(
-        "caseVaccination.rubellaVaccinationDate",
-        errors.caseVaccinationHistory.rubellaVaccinationDate,
-      );
-    }
   }
   return result;
 }
@@ -611,7 +636,7 @@ export function CheckboxField({
         m: 0,
         alignItems: "center",
         "& .MuiFormControlLabel-label": {
-          fontSize: "0.8125rem",
+          fontSize: CRS_FONT_SIZE.small,
           color: "#2c3b4b",
         },
       }}
@@ -677,6 +702,7 @@ export function DateField({
   disabled = false,
   required = false,
   error = false,
+  helperText,
 }: DateFieldProps) {
   const calendarInputRef = useRef<HTMLInputElement>(null);
 
@@ -702,6 +728,7 @@ export function DateField({
         disabled={disabled}
         required={required}
         error={error}
+        helperText={helperText}
         placeholder="DD-MM-YYYY"
         onChange={(event) =>
           onChange(event.target.value.replace(/[^0-9-]/g, "").slice(0, 10))
@@ -776,7 +803,7 @@ export function FieldError({ message }: FieldErrorProps) {
       sx={{
         m: 0,
         pt: "4px",
-        fontSize: "0.75rem",
+        fontSize: CRS_FONT_SIZE.helper,
         lineHeight: "1rem",
         color: "#d32f2f",
       }}
@@ -844,9 +871,9 @@ export function SectionHeader({
             variant="inherit"
             sx={{
               m: 0,
-              fontSize: 18,
+              fontSize: CRS_FONT_SIZE.pageTitle,
               lineHeight: 1.5,
-              fontWeight: 700,
+              fontWeight: CRS_FONT_WEIGHT.bold,
               color: "#0f172a",
             }}
           >
@@ -860,7 +887,7 @@ export function SectionHeader({
               sx={{
                 mt: 0.5,
                 mb: 0,
-                fontSize: 14,
+                fontSize: CRS_FONT_SIZE.body,
                 lineHeight: "20px",
                 color: "#566575",
               }}
@@ -888,9 +915,9 @@ export function SectionHeader({
               bgcolor: "#fdecec",
               px: 2,
               py: 1,
-              fontSize: 12,
+              fontSize: CRS_FONT_SIZE.helper,
               lineHeight: "16px",
-              fontWeight: 500,
+              fontWeight: CRS_FONT_WEIGHT.medium,
               color: "#c62828",
             }}
           >
@@ -947,9 +974,9 @@ export function SubsectionCard({
             sx={{
               m: 0,
               fontFamily: "inherit",
-              fontSize: 14,
+              fontSize: CRS_FONT_SIZE.body,
               lineHeight: "20px",
-              fontWeight: 700,
+              fontWeight: CRS_FONT_WEIGHT.bold,
               letterSpacing: "0.025em",
               textTransform: "uppercase",
               color: "#1f2937",
@@ -1080,7 +1107,7 @@ export function YesNoField({
             <Typography
               component="span"
               sx={{
-                fontSize: 14,
+                fontSize: CRS_FONT_SIZE.body,
                 lineHeight: "20px",
                 fontFamily: "inherit",
                 letterSpacing: "inherit",
@@ -1095,9 +1122,9 @@ export function YesNoField({
             <Typography
               component="span"
               sx={{
-                fontSize: 14,
+                fontSize: CRS_FONT_SIZE.body,
                 lineHeight: "20px",
-                fontWeight: 500,
+                fontWeight: CRS_FONT_WEIGHT.medium,
                 fontFamily: "inherit",
                 letterSpacing: "inherit",
                 color: "#1f2937",
@@ -1135,8 +1162,8 @@ export function YesNoField({
             px: 1.5,
             py: 0,
             textTransform: "none",
-            fontSize: "0.8rem",
-            fontWeight: 500,
+            fontSize: CRS_FONT_SIZE.small,
+            fontWeight: CRS_FONT_WEIGHT.medium,
             color: "#9ca3af",
             bgcolor: "#f3f4f6",
 
@@ -1150,7 +1177,7 @@ export function YesNoField({
               bgcolor: "#0b63c7",
               color: "#ffffff",
               borderColor: "#0b63c7",
-              fontWeight: 600,
+              fontWeight: CRS_FONT_WEIGHT.semibold,
             },
           },
         }}
@@ -1173,7 +1200,6 @@ interface CRSFormContextValue {
   isValid: boolean;
   updateClinicalInformation: (value: CRSClinicalInformation) => void;
   updateMaternalHistory: (value: CRSMaternalHistory) => void;
-  updateCaseVaccinationHistory: (value: CRSCaseVaccinationHistory) => void;
   resetForm: () => void;
 }
 
@@ -1195,11 +1221,24 @@ export function CRSFormProvider({ children }: CRSFormProviderProps) {
   ) => setFormData((previous) => ({ ...previous, [key]: value }));
 
   const updateClinicalInformation = (value: CRSClinicalInformation) =>
-    updateSection("clinicalInformation", value);
+    setFormData((previous) => {
+      const candidate: CRSFormData = {
+        ...previous,
+        clinicalInformation: value,
+      };
+      const visible = getCRSScreeningState(candidate).showGroupB;
+      return {
+        ...previous,
+        clinicalInformation: {
+          ...value,
+          groupB: visible
+            ? value.groupB
+            : { ...initialCRSFormData.clinicalInformation.groupB },
+        },
+      };
+    });
   const updateMaternalHistory = (value: CRSMaternalHistory) =>
     updateSection("maternalHistory", value);
-  const updateCaseVaccinationHistory = (value: CRSCaseVaccinationHistory) =>
-    updateSection("caseVaccinationHistory", value);
 
   const resetForm = () => {
     setFormData(initialCRSFormData);
@@ -1222,11 +1261,11 @@ export function CRSFormProvider({ children }: CRSFormProviderProps) {
         setSubmitAttempted,
         submissionErrors,
 
-        isValid: validation.isValid,
+        isValid:
+          validation.isValid && Object.keys(submissionErrors).length === 0,
 
         updateClinicalInformation,
         updateMaternalHistory,
-        updateCaseVaccinationHistory,
 
         resetForm,
       }}
@@ -1290,8 +1329,8 @@ const choiceSx = {
     bgcolor: "#fff",
     color: "#94a3b8",
     textTransform: "none",
-    fontSize: 14,
-    fontWeight: 500,
+    fontSize: CRS_FONT_SIZE.body,
+    fontWeight: CRS_FONT_WEIGHT.medium,
     "&:hover": { bgcolor: "#f8fafc" },
     "&.Mui-selected, &.Mui-selected:hover": {
       bgcolor: "#e8f1ff",
@@ -1302,8 +1341,8 @@ const choiceSx = {
 } as const;
 
 const cardTitleSx = {
-  fontSize: 16,
-  fontWeight: 600,
+  fontSize: CRS_FONT_SIZE.cardTitle,
+  fontWeight: CRS_FONT_WEIGHT.semibold,
   color: "#0f172a",
 } as const;
 const conditionalSx = { mt: 2, pt: 2, borderTop: "1px solid #d8dde6" } as const;
@@ -1316,8 +1355,8 @@ const groupAQuestions = [
 ] as const;
 
 const innerSectionTitleSx = {
-  fontSize: 13,
-  fontWeight: 700,
+  fontSize: CRS_FONT_SIZE.small,
+  fontWeight: CRS_FONT_WEIGHT.bold,
   letterSpacing: "0.06em",
   textTransform: "uppercase",
   color: "#374151",
@@ -1327,10 +1366,12 @@ function SectionCard({
   title,
   children,
   clinical = false,
+  icon,
 }: {
   title: string;
   children: ReactNode;
   clinical?: boolean;
+  icon?: ReactNode;
 }) {
   return (
     <Paper
@@ -1338,17 +1379,16 @@ function SectionCard({
       variant="outlined"
       sx={clinical ? clinicalSectionSx : maternalSectionSx}
     >
-      {clinical ? (
-        <Box sx={{ mb: 2 }}>
-          <Typography component="h3" sx={innerSectionTitleSx}>
-            {title}
-          </Typography>
-        </Box>
-      ) : (
-        <Typography component="h3" sx={{ ...innerSectionTitleSx, mb: 2 }}>
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 2 }}>
+        {icon && (
+          <Box sx={{ display: "flex", alignItems: "center", color: "#0b63c7" }}>
+            {icon}
+          </Box>
+        )}
+        <Typography component="h3" sx={innerSectionTitleSx}>
           {title}
         </Typography>
-      )}
+      </Box>
       {children}
     </Paper>
   );
@@ -1420,23 +1460,20 @@ function QuestionCard({
       ]}
     >
       <Box sx={questionRowSx}>
-        <Typography
-          component="h4"
-          sx={
-            maternal
-              ? { ...cardTitleSx, flex: 1, minWidth: 0 }
-              : {
-                  flex: 1,
-                  minWidth: 0,
-                  fontSize: 12,
-                  fontWeight: 600,
-                  color: "#0f172a",
-                }
-          }
+        <FormLabel
+          component="span"
+          required={!maternal}
+          error={Boolean(warning)}
+          sx={{
+            ...requiredLabelSx,
+            flex: 1,
+            minWidth: 0,
+            ...(maternal ? cardTitleSx : { fontSize: CRS_FONT_SIZE.helper }),
+          }}
         >
           {!maternal && number !== undefined && `${number}. `}
           {label}
-        </Typography>
+        </FormLabel>
         {maternal ? (
           <ToggleSwitch
             checked={value === "yes"}
@@ -1462,6 +1499,7 @@ function ClinicalInformationSection() {
     submissionErrors,
   } = useCRSForm();
   const clinicalInformation = formData.clinicalInformation;
+  const screening = getCRSScreeningState(formData);
   const { groupA, groupB, birthDetails } = clinicalInformation;
   const {
     groupA: groupAErrors,
@@ -1531,16 +1569,24 @@ function ClinicalInformationSection() {
           borderBottom: "1px solid #cfd4de",
         }}
       >
-        <Typography
-          component="h2"
-          sx={{
-            fontSize: { xs: 16, md: 20 },
-            fontWeight: 600,
-            color: "#0f172a",
-          }}
-        >
-          Clinical Information
-        </Typography>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1.25 }}>
+          <MedicalInformationOutlinedIcon
+            sx={{ color: "#0b63c7", fontSize: 24 }}
+          />
+          <Typography
+            component="h2"
+            sx={{
+              fontSize: {
+                xs: CRS_FONT_SIZE.cardTitle,
+                md: CRS_FONT_SIZE.sectionTitle,
+              },
+              fontWeight: CRS_FONT_WEIGHT.semibold,
+              color: "#0f172a",
+            }}
+          >
+            Clinical Information
+          </Typography>
+        </Box>
       </Box>
 
       <Box
@@ -1557,9 +1603,11 @@ function ClinicalInformationSection() {
             gap: 3,
             gridTemplateColumns: "minmax(0, 1fr)",
             alignItems: "start",
-            "@media (min-width:1024px)": {
-              gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-            },
+            ...(screening.showGroupB && {
+              "@media (min-width:1024px)": {
+                gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+              },
+            }),
           }}
         >
           <SectionCard clinical title="Group (a)">
@@ -1590,9 +1638,18 @@ function ClinicalInformationSection() {
                       : undefined
                   }
                 >
-                  <Typography sx={{ mb: 1.5, fontSize: 12, color: "#566575" }}>
+                  <FormLabel
+                    component="span"
+                    required
+                    sx={{
+                      ...requiredLabelSx,
+                      mb: 1.5,
+                      fontSize: CRS_FONT_SIZE.helper,
+                      color: "#566575",
+                    }}
+                  >
                     Tick all that apply.
-                  </Typography>
+                  </FormLabel>
                   <Box
                     sx={{
                       display: "grid",
@@ -1652,6 +1709,8 @@ function ClinicalInformationSection() {
                       <TextField
                         fullWidth
                         size="small"
+                        label="Specify other heart disease"
+                        required={groupA.congenitalHeartDiseaseTypes.others}
                         placeholder="Specify others"
                         value={groupA.congenitalHeartDiseaseTypes.othersSpecify}
                         disabled={!groupA.congenitalHeartDiseaseTypes.others}
@@ -1696,220 +1755,210 @@ function ClinicalInformationSection() {
             </Box>
           </SectionCard>
 
-          <SectionCard clinical title="Group (b)">
-            <Box sx={threeColumnSx}>
-              {groupBOptions.map((option, index) => (
-                <QuestionCard
-                  key={option.key}
-                  number={index + 1}
-                  fieldId={`groupB.${option.key}`}
-                  label={option.label}
-                  value={groupB[option.key]}
-                  onChange={(value) =>
-                    option.key === "otherAbnormalities"
-                      ? handleOtherAbnormalitiesChange(value)
-                      : updateSection("groupB", { [option.key]: value })
-                  }
-                />
-              ))}
-            </Box>
-            {groupB.otherAbnormalities === "yes" && (
-              <Box
-                data-crs-invalid={
-                  submitAttempted &&
-                  submissionErrors["groupB.otherAbnormalitiesDescription"]
-                    ? "true"
-                    : undefined
-                }
-                tabIndex={-1}
-                sx={{ mt: 2 }}
-              >
-                <TextField
-                  fullWidth
-                  size="small"
-                  multiline
-                  minRows={2}
-                  placeholder="Describe the abnormality"
-                  value={groupB.otherAbnormalitiesDescription}
-                  error={Boolean(groupBErrors.otherAbnormalitiesDescription)}
-                  helperText={groupBErrors.otherAbnormalitiesDescription}
-                  onChange={(event) =>
-                    updateSection("groupB", {
-                      otherAbnormalitiesDescription: event.target.value,
-                    })
-                  }
-                  sx={whiteTextFieldSx}
-                />
-              </Box>
-            )}
-          </SectionCard>
-        </Box>
-
-        <Box sx={{ maxWidth: "740px", width: "100%" }}>
-          <SectionCard clinical title="Birth Details">
-            <Box
-              sx={{
-                display: "grid",
-                gap: 2.5,
-                maxWidth: "700px",
-                alignItems: "start",
-                width: "100%",
-                gridTemplateColumns: "minmax(0, 1fr)",
-                "@media (min-width:768px)": {
-                  gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-                },
-              }}
-            >
-              <Paper
-                component="article"
-                variant="outlined"
-                data-crs-invalid={
-                  submitAttempted &&
-                  submissionErrors["birthDetails.birthWeight"]
-                    ? "true"
-                    : undefined
-                }
-                tabIndex={-1}
-                sx={[
-                  clinicalCardSx,
-                  ...(submitAttempted &&
-                  submissionErrors["birthDetails.birthWeight"]
-                    ? [invalidCardSx]
-                    : []),
-                ]}
-              >
-                <Typography sx={{ ...cardTitleSx, mb: 2 }}>
-                  Birth Weight
-                </Typography>
-                <Box
-                  sx={{
-                    display: "flex",
-                    alignItems: "flex-start",
-                    flexWrap: "wrap",
-                    gap: 1,
-                  }}
-                >
-                  <Box
-                    sx={{
-                      width: 150,
-                      "& .MuiFormLabel-asterisk": { display: "none" },
-                    }}
-                  >
-                    <TextField
-                      required
-                      size="small"
-                      type="number"
-                      // label="Birth Weight"
-                      value={birthDetails.birthWeight}
-                      error={Boolean(birthErrors.birthWeight)}
-                      onChange={(event) =>
-                        updateSection("birthDetails", {
-                          birthWeight: event.target.value,
-                        })
-                      }
-                      sx={{
-                        width: 150,
-                        "& .MuiOutlinedInput-root": { bgcolor: "#fff" },
-                      }}
-                    />
-                    <FieldError message={birthErrors.birthWeight} />
-                  </Box>
-                  <ToggleButtonGroup
-                    exclusive
-                    size="small"
-                    value={birthDetails.birthWeightUnit}
-                    aria-label="Birth weight unit"
-                    onChange={(_, nextValue: "kg" | "lb" | null) => {
-                      if (nextValue === "kg" || nextValue === "lb") {
-                        updateSection("birthDetails", {
-                          birthWeightUnit: nextValue,
-                        });
-                      }
-                    }}
-                    sx={[
-                      choiceSx,
-                      { "& .MuiToggleButton-root": { height: 40 } },
-                    ]}
-                  >
-                    <ToggleButton value="kg">KG</ToggleButton>
-                    <ToggleButton value="lb">LB</ToggleButton>
-                  </ToggleButtonGroup>
-                </Box>
-              </Paper>
-
-              <Paper
-                component="article"
-                variant="outlined"
-                data-crs-invalid={
-                  submitAttempted &&
-                  submissionErrors["birthDetails.isChildDead"]
-                    ? "true"
-                    : undefined
-                }
-                tabIndex={-1}
-                sx={[
-                  clinicalCardSx,
-                  ...(submitAttempted &&
-                  submissionErrors["birthDetails.isChildDead"]
-                    ? [invalidCardSx]
-                    : []),
-                ]}
-              >
-                <Box
-                  sx={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    gap: 2,
-                  }}
-                >
-                  <Typography sx={cardTitleSx}>Is the child dead?</Typography>
-                  <ToggleSwitch
-                    checked={birthDetails.isChildDead === "yes"}
-                    onChange={handleChildStatusChange}
-                    ariaLabel="Is the child dead?"
+          {screening.showGroupB && (
+            <SectionCard clinical title="Group (b)">
+              <Box sx={threeColumnSx}>
+                {groupBOptions.map((option, index) => (
+                  <QuestionCard
+                    key={option.key}
+                    number={index + 1}
+                    fieldId={`groupB.${option.key}`}
+                    label={option.label}
+                    value={groupB[option.key]}
+                    onChange={(value) =>
+                      option.key === "otherAbnormalities"
+                        ? handleOtherAbnormalitiesChange(value)
+                        : updateSection("groupB", { [option.key]: value })
+                    }
                   />
-                </Box>
-                <FieldError
-                  message={
-                    submitAttempted
-                      ? submissionErrors["birthDetails.isChildDead"]
+                ))}
+              </Box>
+              {groupB.otherAbnormalities === "yes" && (
+                <Box
+                  data-crs-invalid={
+                    submitAttempted &&
+                    submissionErrors["groupB.otherAbnormalitiesDescription"]
+                      ? "true"
                       : undefined
                   }
-                />
-                {birthDetails.isChildDead === "yes" && (
-                  <Box
-                    data-crs-invalid={
-                      submitAttempted &&
-                      submissionErrors["birthDetails.dateOfDeath"]
-                        ? "true"
-                        : undefined
+                  tabIndex={-1}
+                  sx={{ mt: 2 }}
+                >
+                  <TextField
+                    fullWidth
+                    size="small"
+                    multiline
+                    minRows={2}
+                    label="Describe the abnormality"
+                    required
+                    placeholder="Describe the abnormality"
+                    value={groupB.otherAbnormalitiesDescription}
+                    error={Boolean(groupBErrors.otherAbnormalitiesDescription)}
+                    helperText={groupBErrors.otherAbnormalitiesDescription}
+                    onChange={(event) =>
+                      updateSection("groupB", {
+                        otherAbnormalitiesDescription: event.target.value,
+                      })
                     }
-                    tabIndex={-1}
+                    sx={whiteTextFieldSx}
+                  />
+                </Box>
+              )}
+            </SectionCard>
+          )}
+        </Box>
+
+        {!screening.notConfirmed && (
+          <Box sx={{ maxWidth: "740px", width: "100%" }}>
+            <SectionCard clinical title="Birth Details">
+              <Box
+                sx={{
+                  display: "grid",
+                  gap: 2.5,
+                  maxWidth: "700px",
+                  alignItems: "start",
+                  width: "100%",
+                  gridTemplateColumns: "minmax(0, 1fr)",
+                  "@media (min-width:768px)": {
+                    gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+                  },
+                }}
+              >
+                <Paper
+                  component="article"
+                  variant="outlined"
+                  data-crs-invalid={
+                    submitAttempted &&
+                    submissionErrors["birthDetails.birthWeight"]
+                      ? "true"
+                      : undefined
+                  }
+                  tabIndex={-1}
+                  sx={[
+                    clinicalCardSx,
+                    ...(submitAttempted &&
+                    submissionErrors["birthDetails.birthWeight"]
+                      ? [invalidCardSx]
+                      : []),
+                  ]}
+                >
+                  <FormLabel
+                    required
+                    component="span"
+                    sx={{ ...requiredLabelSx, mb: 2 }}
+                  >
+                    Birth Weight
+                  </FormLabel>
+                  <Box
                     sx={{
-                      ...conditionalSx,
-                      "& .MuiFormLabel-asterisk": { display: "none" },
+                      display: "flex",
+                      alignItems: "flex-start",
+                      flexWrap: "wrap",
+                      gap: 1,
                     }}
                   >
-                    <DateField
-                      // label="Date of Death"
-                      value={birthDetails.dateOfDeath}
-                      error={
-                        submitAttempted &&
-                        Boolean(submissionErrors["birthDetails.dateOfDeath"])
-                      }
-                      required
-                      onChange={(value) =>
-                        updateSection("birthDetails", { dateOfDeath: value })
-                      }
-                    />
-                    <FieldError message={birthErrors.dateOfDeath} />
+                    <Box
+                      sx={{
+                        width: 150,
+                      }}
+                    >
+                      <TextField
+                        required
+                        size="small"
+                        type="number"
+                        // label="Birth Weight"
+                        value={birthDetails.birthWeight}
+                        error={Boolean(birthErrors.birthWeight)}
+                        onChange={(event) =>
+                          updateSection("birthDetails", {
+                            birthWeight: event.target.value,
+                          })
+                        }
+                        sx={{
+                          width: 150,
+                          "& .MuiOutlinedInput-root": { bgcolor: "#fff" },
+                        }}
+                      />
+                      <FieldError message={birthErrors.birthWeight} />
+                    </Box>
+                    <ToggleButtonGroup
+                      exclusive
+                      size="small"
+                      value={birthDetails.birthWeightUnit}
+                      aria-label="Birth weight unit"
+                      onChange={(_, nextValue: "kg" | "lb" | null) => {
+                        if (nextValue === "kg" || nextValue === "lb") {
+                          updateSection("birthDetails", {
+                            birthWeightUnit: nextValue,
+                          });
+                        }
+                      }}
+                      sx={[
+                        choiceSx,
+                        { "& .MuiToggleButton-root": { height: 40 } },
+                      ]}
+                    >
+                      <ToggleButton value="kg">KG</ToggleButton>
+                      <ToggleButton value="lb">LB</ToggleButton>
+                    </ToggleButtonGroup>
                   </Box>
-                )}
-              </Paper>
-            </Box>
-          </SectionCard>
-        </Box>
+                </Paper>
+
+                <Paper
+                  component="article"
+                  variant="outlined"
+                  sx={clinicalCardSx}
+                >
+                  <Box
+                    sx={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      gap: 2,
+                    }}
+                  >
+                    <FormLabel component="span" sx={requiredLabelSx}>
+                      Is the child dead?
+                    </FormLabel>
+                    <ToggleSwitch
+                      checked={birthDetails.isChildDead === "yes"}
+                      onChange={handleChildStatusChange}
+                      ariaLabel="Is the child dead?"
+                    />
+                  </Box>
+                  {birthDetails.isChildDead === "yes" && (
+                    <Box
+                      data-crs-invalid={
+                        submitAttempted &&
+                        submissionErrors["birthDetails.dateOfDeath"]
+                          ? "true"
+                          : undefined
+                      }
+                      tabIndex={-1}
+                      sx={{
+                        ...conditionalSx,
+                      }}
+                    >
+                      <DateField
+                        label="Date of Death"
+                        value={birthDetails.dateOfDeath}
+                        error={
+                          submitAttempted &&
+                          Boolean(submissionErrors["birthDetails.dateOfDeath"])
+                        }
+                        required
+                        onChange={(value) =>
+                          updateSection("birthDetails", { dateOfDeath: value })
+                        }
+                      />
+                      <FieldError message={birthErrors.dateOfDeath} />
+                    </Box>
+                  )}
+                </Paper>
+              </Box>
+            </SectionCard>
+          </Box>
+        )}
       </Box>
     </Box>
   );
@@ -1932,7 +1981,14 @@ const monthInputSx = {
   "& .MuiOutlinedInput-root": { bgcolor: "#fff" },
 } as const;
 
-const basicGridSx = threeColumnSx;
+const basicGridSx = {
+  display: "grid",
+  gap: 2,
+  gridTemplateColumns: "minmax(0, 1fr)",
+  "@media (min-width:768px)": {
+    gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+  },
+} as const;
 
 const exposureGridSx = {
   display: "grid",
@@ -1996,12 +2052,6 @@ function MaternalHistorySection() {
       exposureDuringPregnancy: { ...exposure, ...changes },
     });
 
-  const handleMaternalVaccinationChange = (value: YesNo) =>
-    updateBasic({
-      vaccinatedAgainstRubella: value === "no" ? "no" : "yes",
-      ...(value === "no" && { rubellaVaccinationDate: "" }),
-    });
-
   const handleExposureChange = (
     question: (typeof exposureQuestions)[number],
     value: YesNo,
@@ -2021,23 +2071,28 @@ function MaternalHistorySection() {
       sx={{
         bgcolor: "#fff",
         border: "1px solid #cfd4de",
-        "& .MuiFormLabel-asterisk": { display: "none" },
       }}
     >
       <Box
         component="header"
         sx={{ px: { xs: 2, md: 3 }, py: 1, borderBottom: "1px solid #cfd4de" }}
       >
-        <Typography
-          component="h2"
-          sx={{
-            fontSize: { xs: 16, md: 20 },
-            fontWeight: 700,
-            color: "#0f172a",
-          }}
-        >
-          Maternal History
-        </Typography>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1.25 }}>
+          <PregnantWomanOutlinedIcon sx={{ color: "#0b63c7", fontSize: 24 }} />
+          <Typography
+            component="h2"
+            sx={{
+              fontSize: {
+                xs: CRS_FONT_SIZE.cardTitle,
+                md: CRS_FONT_SIZE.sectionTitle,
+              },
+              fontWeight: CRS_FONT_WEIGHT.bold,
+              color: "#0f172a",
+            }}
+          >
+            Maternal History
+          </Typography>
+        </Box>
       </Box>
 
       <Box
@@ -2048,7 +2103,10 @@ function MaternalHistorySection() {
           gap: 3,
         }}
       >
-        <SectionCard title="Basic maternal information">
+        <SectionCard
+          title="Basic maternal information"
+          icon={<FamilyRestroomOutlinedIcon fontSize="small" />}
+        >
           <Box sx={basicGridSx}>
             {numberFields.map((field) => (
               <Paper
@@ -2069,67 +2127,39 @@ function MaternalHistorySection() {
                     : []),
                 ]}
               >
-                <Typography component="h4" sx={{ ...cardTitleSx, mb: 2 }}>
+                <FormLabel
+                  required
+                  component="span"
+                  sx={{ ...requiredLabelSx, ...cardTitleSx, mb: 2 }}
+                >
                   {field.label}
-                </Typography>
+                </FormLabel>
                 <TextField
                   fullWidth
                   size="small"
                   type="number"
-                  // label={field.label}
+                  required
+                  slotProps={{
+                    htmlInput: {
+                      min: field.min,
+                      max: "max" in field ? field.max : undefined,
+                      step: 1,
+                      "aria-label": field.label,
+                    },
+                  }}
                   value={basicInformation[field.key]}
                   error={Boolean(basicErrors[field.key])}
                   helperText={basicErrors[field.key]}
                   onChange={(event) =>
                     updateBasic({ [field.key]: event.target.value })
                   }
-                  slotProps={{
-                    htmlInput: {
-                      min: field.min,
-                      max: "max" in field ? field.max : undefined,
-                      step: 1,
-                    },
-                  }}
                   sx={whiteTextFieldSx}
                 />
               </Paper>
             ))}
-
-            <QuestionCard
-              maternal
-              fieldId="maternal.vaccinatedAgainstRubella"
-              label="Vaccinated against rubella"
-              value={basicInformation.vaccinatedAgainstRubella}
-              onChange={handleMaternalVaccinationChange}
-            >
-              {basicInformation.vaccinatedAgainstRubella === "yes" && (
-                <Box
-                  data-crs-invalid={
-                    submitAttempted &&
-                    submissionErrors["maternal.rubellaVaccinationDate"]
-                      ? "true"
-                      : undefined
-                  }
-                  tabIndex={-1}
-                >
-                  <DateField
-                    label="Vaccination date"
-                    value={basicInformation.rubellaVaccinationDate}
-                    error={
-                      submitAttempted &&
-                      Boolean(
-                        submissionErrors["maternal.rubellaVaccinationDate"],
-                      )
-                    }
-                    required
-                    onChange={(value) =>
-                      updateBasic({ rubellaVaccinationDate: value })
-                    }
-                  />
-                  <FieldError message={basicErrors.rubellaVaccinationDate} />
-                </Box>
-              )}
-            </QuestionCard>
+          </Box>
+          <Box sx={{ mt: 2 }}>
+            <SharedVaccinationPlaceholder scope="maternal" />
           </Box>
         </SectionCard>
 
@@ -2161,12 +2191,17 @@ function MaternalHistorySection() {
                         tabIndex={-1}
                         sx={{ maxWidth: 260 }}
                       >
-                        <Typography
-                          component="div"
-                          sx={{ mb: 1, fontSize: 12, color: "#43525f" }}
+                        <FormLabel
+                          required
+                          component="span"
+                          sx={{
+                            ...requiredLabelSx,
+                            mb: 1,
+                            fontSize: CRS_FONT_SIZE.helper,
+                          }}
                         >
                           Month during pregnancy
-                        </Typography>
+                        </FormLabel>
                         <TextField
                           fullWidth
                           required
@@ -2225,15 +2260,13 @@ function MaternalHistorySection() {
                               : {}),
                           }}
                         >
-                          <Typography
-                            sx={{
-                              fontSize: 14,
-                              fontWeight: 500,
-                              color: "#2c3b4b",
-                            }}
+                          <FormLabel
+                            required
+                            component="span"
+                            sx={{ ...requiredLabelSx, color: "#2c3b4b" }}
                           >
                             Was rubella laboratory confirmed?
-                          </Typography>
+                          </FormLabel>
                           <Box>
                             <YesNoButtons
                               label="Was rubella laboratory confirmed?"
@@ -2268,209 +2301,100 @@ function MaternalHistorySection() {
   );
 }
 
-// Case Vaccination History
-const vaccinationCardSx = { ...maternalCardSx, borderRadius: "12px" } as const;
+// Shared vaccination components are owned by the Measles / Facility Portal developers.
+// A placeholder is intentional: do not create or validate duplicate fields here.
+function SharedVaccinationPlaceholder({
+  scope,
+}: {
+  scope: "maternal" | "case";
+}) {
+  const isCase = scope === "case";
+  return (
+    <Paper
+      variant="outlined"
+      sx={{
+        p: { xs: 2, sm: 2.5 },
+        bgcolor: "#f8fafc",
+        border: "1px dashed #9fb2c9",
+        borderRadius: "8px",
+        boxShadow: "none",
+      }}
+    >
+      <Box sx={{ display: "flex", gap: 1.5, alignItems: "flex-start" }}>
+        <VaccinesOutlinedIcon
+          sx={{ color: "#0b63c7", mt: 0.25, flexShrink: 0 }}
+        />
+        <Box>
+          <Typography
+            sx={{
+              fontSize: CRS_FONT_SIZE.body,
+              fontWeight: CRS_FONT_WEIGHT.semibold,
+              color: "#1f2937",
+              mb: 0.75,
+            }}
+          >
+            {isCase
+              ? "Case vaccination history — shared component"
+              : "Mother's vaccination history — shared component"}
+          </Typography>
+          <Typography
+            sx={{
+              fontSize: CRS_FONT_SIZE.body,
+              lineHeight: 1.6,
+              color: "#4b5563",
+            }}
+          >
+            {isCase
+              ? 'Vaccination history component from Measles will be attached here. In CIF it says only "Vaccinated against rubella" so need to apply that accordingly.'
+              : "The shared Vaccination History component from Measles will be attached here for the mother. Configure it for the maternal rubella-vaccination information required by CRS."}
+          </Typography>
+          <Typography
+            sx={{ mt: 1, fontSize: CRS_FONT_SIZE.helper, color: "#64748b" }}
+          >
+            Integration placeholder only. No vaccination values are collected or
+            validated here.
+          </Typography>
+        </Box>
+      </Box>
+    </Paper>
+  );
+}
 
 function CaseVaccinationHistorySection() {
-  const {
-    formData,
-    validationErrors,
-    updateCaseVaccinationHistory,
-    submitAttempted,
-    submissionErrors,
-  } = useCRSForm();
-
-  const vaccinationHistory = formData.caseVaccinationHistory;
-  const vaccinationErrors = validationErrors.caseVaccinationHistory;
-
-  const updateHistory = (changes: Partial<typeof vaccinationHistory>) =>
-    updateCaseVaccinationHistory({ ...vaccinationHistory, ...changes });
-
-  const handleAvailabilityChange = (checked: boolean) =>
-    updateHistory({
-      vaccinationHistoryAvailable: checked,
-      ...(!checked && {
-        vaccinatedAgainstRubella: null,
-        rubellaVaccinationDate: "",
-      }),
-    });
-
-  const handleVaccinatedChange = (checked: boolean) =>
-    updateHistory({
-      vaccinatedAgainstRubella: checked ? "yes" : "no",
-      ...(!checked && { rubellaVaccinationDate: "" }),
-    });
-
   return (
     <Box
       component="section"
-      sx={{
-        bgcolor: "#fff",
-        border: "1px solid #cfd4de",
-        "& .MuiFormLabel-asterisk": { display: "none" },
-      }}
+      sx={{ bgcolor: "#fff", border: "1px solid #cfd4de" }}
     >
-      {/* HEADER WITH AVAILABILITY TOGGLE */}
       <Box
         component="header"
         sx={{
           px: { xs: 2, md: 3 },
-          py: 2.5,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          flexWrap: "wrap",
-          gap: 2,
+          py: 1,
           borderBottom: "1px solid #cfd4de",
+          display: "flex",
+          gap: 1.25,
+          alignItems: "center",
         }}
       >
+        <VaccinesOutlinedIcon sx={{ color: "#0b63c7", fontSize: 24 }} />
         <Typography
           component="h2"
           sx={{
-            fontSize: { xs: 16, md: 20 },
-            fontWeight: 700,
+            fontSize: {
+              xs: CRS_FONT_SIZE.cardTitle,
+              md: CRS_FONT_SIZE.sectionTitle,
+            },
+            fontWeight: CRS_FONT_WEIGHT.bold,
             color: "#0f172a",
           }}
         >
           Vaccination History of the Case
         </Typography>
-
-        <Box
-          sx={{
-            display: "flex",
-            alignItems: "center",
-            gap: 1.5,
-            border: "1px solid #cfd4de",
-            p: "6px 12px",
-          }}
-        >
-          <Typography
-            component="span"
-            sx={{
-              fontSize: 14,
-              fontWeight: 500,
-              color: "#2c3b4b",
-            }}
-          >
-            Vaccination history available?
-          </Typography>
-
-          <ToggleSwitch
-            checked={vaccinationHistory.vaccinationHistoryAvailable}
-            onChange={handleAvailabilityChange}
-            ariaLabel="Enable vaccination history"
-          />
-        </Box>
       </Box>
-
-      {/* VACCINATION DETAILS */}
-      {vaccinationHistory.vaccinationHistoryAvailable && (
-        <Box sx={{ p: { xs: 2, md: 3 } }}>
-          <Box
-            sx={{
-              display: "grid",
-              gridTemplateColumns: "minmax(0, 0.5fr)",
-              gap: 2,
-              "@media (min-width:1024px)": {
-                gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-              },
-            }}
-          >
-            <Paper
-              component="article"
-              variant="outlined"
-              data-crs-invalid={
-                submitAttempted &&
-                submissionErrors["caseVaccination.vaccinatedAgainstRubella"]
-                  ? "true"
-                  : undefined
-              }
-              tabIndex={-1}
-              sx={[
-                vaccinationCardSx,
-                {
-                  width: "100%",
-                  maxWidth: 360, // Controls the card width
-                  p: 1.5, // Controls inner padding
-                  borderRadius: "8px",
-                },
-                ...(submitAttempted &&
-                submissionErrors["caseVaccination.vaccinatedAgainstRubella"]
-                  ? [invalidCardSx]
-                  : []),
-              ]}
-            >
-              <Box sx={{ ...questionRowSx, justifyContent: "space-between" }}>
-                <Typography
-                  component="h3"
-                  sx={{
-                    fontSize: 16,
-                    fontWeight: 600,
-                    color: "#0f172a",
-                  }}
-                >
-                  Vaccinated against rubella
-                </Typography>
-
-                <ToggleSwitch
-                  checked={
-                    vaccinationHistory.vaccinatedAgainstRubella === "yes"
-                  }
-                  onChange={handleVaccinatedChange}
-                  ariaLabel="Vaccinated against rubella"
-                />
-              </Box>
-
-              <FieldError
-                message={
-                  submitAttempted
-                    ? submissionErrors[
-                        "caseVaccination.vaccinatedAgainstRubella"
-                      ]
-                    : undefined
-                }
-              />
-              {vaccinationHistory.vaccinatedAgainstRubella === "yes" && (
-                <Box
-                  data-crs-invalid={
-                    submitAttempted &&
-                    submissionErrors["caseVaccination.rubellaVaccinationDate"]
-                      ? "true"
-                      : undefined
-                  }
-                  tabIndex={-1}
-                  sx={{
-                    mt: 2,
-                    pt: 2,
-                    borderTop: "1px solid #d8dde6",
-                  }}
-                >
-                  <DateField
-                    // label="Vaccination Date"
-                    value={vaccinationHistory.rubellaVaccinationDate}
-                    error={
-                      submitAttempted &&
-                      Boolean(
-                        submissionErrors[
-                          "caseVaccination.rubellaVaccinationDate"
-                        ],
-                      )
-                    }
-                    required
-                    onChange={(value) =>
-                      updateHistory({ rubellaVaccinationDate: value })
-                    }
-                  />
-
-                  <FieldError
-                    message={vaccinationErrors.rubellaVaccinationDate}
-                  />
-                </Box>
-              )}
-            </Paper>
-          </Box>
-        </Box>
-      )}
+      <Box sx={{ p: { xs: 2, md: 3 } }}>
+        <SharedVaccinationPlaceholder scope="case" />
+      </Box>
     </Box>
   );
 }
@@ -2492,9 +2416,10 @@ const formSectionSx = {
 } as const;
 
 function CRSInvestigationForm() {
-  const { submissionErrors, setSubmitAttempted } = useCRSForm();
+  const { formData, submissionErrors, setSubmitAttempted } = useCRSForm();
   const formRef = useRef<HTMLDivElement>(null);
   const [submitCount, setSubmitCount] = useState(0);
+  const screening = getCRSScreeningState(formData);
 
   useEffect(() => {
     if (submitCount === 0) return;
@@ -2507,7 +2432,8 @@ function CRSInvestigationForm() {
 
   const handleSubmit = () => {
     // Valid form: intentionally no operation, as requested.
-    if (Object.keys(submissionErrors).length === 0) return;
+    if (screening.notConfirmed || Object.keys(submissionErrors).length === 0)
+      return;
     setSubmitAttempted(true);
     setSubmitCount((count) => count + 1);
   };
@@ -2518,25 +2444,73 @@ function CRSInvestigationForm() {
       spacing={0}
       sx={{ p: "12px", "@media (min-width:640px)": { p: "16px" } }}
     >
-      {sections.map(({ id, Component }) => (
+      {sections
+        .filter(({ id }) => id !== "vaccination" || !screening.notConfirmed)
+        .map(({ id, Component }) => (
+          <Paper
+            key={id}
+            component="section"
+            variant="outlined"
+            sx={formSectionSx}
+          >
+            <Component />
+          </Paper>
+        ))}
+      {/* Screening outcome: directly above the Submit Now button. */}
+      {screening.notConfirmed && (
         <Paper
-          key={id}
-          component="section"
+          component="aside"
+          role="status"
+          aria-live="polite"
           variant="outlined"
-          sx={formSectionSx}
+          sx={{
+            mt: 2.5,
+            border: "1px solid #edc48a",
+            borderRadius: "6px",
+            bgcolor: "#fff9ed",
+            p: { xs: 2, sm: 2.5 },
+            display: "flex",
+            alignItems: "flex-start",
+            gap: 1.5,
+          }}
         >
-          <Component />
+          <WarningAmberOutlinedIcon
+            sx={{ color: "#9a6700", mt: 0.25, flexShrink: 0 }}
+          />
+          <Box>
+            <Typography
+              component="h3"
+              sx={{
+                fontSize: CRS_FONT_SIZE.cardTitle,
+                fontWeight: CRS_FONT_WEIGHT.bold,
+                color: "#754b00",
+                mb: 0.5,
+              }}
+            >
+              CRS screening criteria not met
+            </Typography>
+            <Typography
+              sx={{
+                fontSize: CRS_FONT_SIZE.body,
+                color: "#694b19",
+                lineHeight: 1.6,
+              }}
+            >
+              {CRS_SCREENING_MESSAGE}
+            </Typography>
+          </Box>
         </Paper>
-      ))}
+      )}
       <Box sx={{ display: "flex", justifyContent: "flex-end", mt: 2.5 }}>
         <Button
           variant="contained"
           type="button"
           onClick={handleSubmit}
+          disabled={screening.notConfirmed}
           sx={{
             bgcolor: "#0b63c7",
             color: "#fff",
-            fontWeight: 600,
+            fontWeight: CRS_FONT_WEIGHT.semibold,
             borderRadius: "6px",
             textTransform: "none",
             px: 3,
@@ -2554,6 +2528,7 @@ function CRSInvestigationForm() {
 // ----- Demo page and development state panel -----
 function CRSFormDebugOutput() {
   const { formData, isValid } = useCRSForm();
+  const screening = getCRSScreeningState(formData);
 
   return (
     <Box
@@ -2566,8 +2541,8 @@ function CRSFormDebugOutput() {
           cursor: "pointer",
           px: 2,
           py: 1.5,
-          fontSize: 14,
-          fontWeight: 500,
+          fontSize: CRS_FONT_SIZE.body,
+          fontWeight: CRS_FONT_WEIGHT.medium,
           color: "#334155",
         }}
       >
@@ -2575,9 +2550,20 @@ function CRSFormDebugOutput() {
       </Box>
       <Box sx={{ borderTop: "1px solid #e2e8f0", p: 2 }}>
         <Typography
-          sx={{ mb: 1.5, fontSize: 12, lineHeight: "16px", color: "#64748b" }}
+          sx={{
+            mb: 1.5,
+            fontSize: CRS_FONT_SIZE.helper,
+            lineHeight: "16px",
+            color: "#64748b",
+          }}
         >
-          Validation: {isValid ? "valid" : "invalid"}
+          Screening:{" "}
+          {screening.notConfirmed
+            ? "criteria not met"
+            : screening.showGroupB
+              ? "Group B indicated"
+              : "Group B not indicated"}{" "}
+          | Validation: {isValid ? "valid" : "invalid"}
         </Typography>
         <Box
           component="pre"
@@ -2587,7 +2573,7 @@ function CRSFormDebugOutput() {
             overflow: "auto",
             bgcolor: "#020617",
             p: 2,
-            fontSize: 12,
+            fontSize: CRS_FONT_SIZE.helper,
             lineHeight: "20px",
             color: "#f1f5f9",
           }}
@@ -2631,9 +2617,9 @@ export default function CRSDemoPage() {
                 <Typography
                   component="h1"
                   sx={{
-                    fontSize: 18,
+                    fontSize: CRS_FONT_SIZE.pageTitle,
                     lineHeight: "28px",
-                    fontWeight: 600,
+                    fontWeight: CRS_FONT_WEIGHT.semibold,
                     color: "inherit",
                   }}
                 >
@@ -2642,7 +2628,7 @@ export default function CRSDemoPage() {
                 <Typography
                   sx={{
                     mt: 0.5,
-                    fontSize: 12,
+                    fontSize: CRS_FONT_SIZE.helper,
                     lineHeight: "16px",
                     color: "#dbeafe",
                   }}
@@ -2662,8 +2648,8 @@ export default function CRSDemoPage() {
                   height: 40,
                   borderRadius: "6px",
                   bgcolor: "#fff",
-                  fontSize: 14,
-                  fontWeight: 500,
+                  fontSize: CRS_FONT_SIZE.body,
+                  fontWeight: CRS_FONT_WEIGHT.medium,
                   color: "#0f172a",
                   "& .MuiOutlinedInput-notchedOutline, &.Mui-disabled .MuiOutlinedInput-notchedOutline":
                     {
