@@ -189,7 +189,7 @@ export const groupBOptions = [
 
 // Shared design tokens: one location for all CRS typography sizing and weights.
 export const CRS_FONT_SIZE = {
-  helper: 12,
+  helper: 14,
   small: 13,
   body: 14,
   cardTitle: 16,
@@ -1304,15 +1304,12 @@ const clinicalSectionSx = {
   minWidth: 0,
 } as const;
 
-const threeColumnSx = {
+const twoColumnSx = {
   display: "grid",
   gap: 2,
   gridTemplateColumns: "minmax(0, 1fr)",
-  "@media (min-width:768px)": {
+  "@media (min-width:640px)": {
     gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-  },
-  "@media (min-width:1280px)": {
-    gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
   },
 } as const;
 
@@ -1459,14 +1456,16 @@ function QuestionCard({
         ...(warning ? [invalidCardSx] : []),
       ]}
     >
-      <Box sx={questionRowSx}>
+      <Box
+        sx={maternal ? { ...questionRowSx, flexWrap: "nowrap" } : questionRowSx}
+      >
         <FormLabel
           component="span"
           required={!maternal}
           error={Boolean(warning)}
           sx={{
             ...requiredLabelSx,
-            flex: 1,
+            flex: maternal ? "1 1 0%" : "1 1 auto",
             minWidth: 0,
             ...(maternal ? cardTitleSx : { fontSize: CRS_FONT_SIZE.helper }),
           }}
@@ -1603,11 +1602,6 @@ function ClinicalInformationSection() {
             gap: 3,
             gridTemplateColumns: "minmax(0, 1fr)",
             alignItems: "start",
-            ...(screening.showGroupB && {
-              "@media (min-width:1024px)": {
-                gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-              },
-            }),
           }}
         >
           <SectionCard clinical title="Group (a)">
@@ -1627,16 +1621,18 @@ function ClinicalInformationSection() {
                       : undefined
                   }
                   tabIndex={-1}
-                  sx={
-                    submitAttempted &&
+                  sx={{
+                    maxWidth: "60%",
+                    boxSizing: "border-box",
+                    ...(submitAttempted &&
                     submissionErrors["groupA.congenitalHeartDiseaseTypes"]
                       ? {
                           border: "2px solid #d32f2f",
                           borderRadius: "6px",
                           p: 1,
                         }
-                      : undefined
-                  }
+                      : {}),
+                  }}
                 >
                   <FormLabel
                     component="span"
@@ -1739,7 +1735,7 @@ function ClinicalInformationSection() {
               )}
             </QuestionCard>
 
-            <Box sx={{ ...threeColumnSx, mt: 2 }}>
+            <Box sx={{ ...twoColumnSx, mt: 2 }}>
               {groupAQuestions.map(({ key, label }, index) => (
                 <QuestionCard
                   key={key}
@@ -1757,7 +1753,7 @@ function ClinicalInformationSection() {
 
           {screening.showGroupB && (
             <SectionCard clinical title="Group (b)">
-              <Box sx={threeColumnSx}>
+              <Box sx={twoColumnSx}>
                 {groupBOptions.map((option, index) => (
                   <QuestionCard
                     key={option.key}
@@ -1808,157 +1804,151 @@ function ClinicalInformationSection() {
           )}
         </Box>
 
-        {!screening.notConfirmed && (
-          <Box sx={{ maxWidth: "740px", width: "100%" }}>
-            <SectionCard clinical title="Birth Details">
-              <Box
-                sx={{
-                  display: "grid",
-                  gap: 2.5,
-                  maxWidth: "700px",
-                  alignItems: "start",
-                  width: "100%",
-                  gridTemplateColumns: "minmax(0, 1fr)",
-                  "@media (min-width:768px)": {
-                    gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-                  },
-                }}
+        <Box sx={{ maxWidth: "740px", width: "100%" }}>
+          <SectionCard clinical title="Birth Details">
+            <Box
+              sx={{
+                display: "grid",
+                gap: 2.5,
+                maxWidth: "700px",
+                alignItems: "start",
+                width: "100%",
+                gridTemplateColumns: "minmax(0, 1fr)",
+                "@media (min-width:768px)": {
+                  gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+                },
+              }}
+            >
+              <Paper
+                component="article"
+                variant="outlined"
+                data-crs-invalid={
+                  submitAttempted &&
+                  submissionErrors["birthDetails.birthWeight"]
+                    ? "true"
+                    : undefined
+                }
+                tabIndex={-1}
+                sx={[
+                  clinicalCardSx,
+                  ...(submitAttempted &&
+                  submissionErrors["birthDetails.birthWeight"]
+                    ? [invalidCardSx]
+                    : []),
+                ]}
               >
-                <Paper
-                  component="article"
-                  variant="outlined"
-                  data-crs-invalid={
-                    submitAttempted &&
-                    submissionErrors["birthDetails.birthWeight"]
-                      ? "true"
-                      : undefined
-                  }
-                  tabIndex={-1}
-                  sx={[
-                    clinicalCardSx,
-                    ...(submitAttempted &&
-                    submissionErrors["birthDetails.birthWeight"]
-                      ? [invalidCardSx]
-                      : []),
-                  ]}
+                <FormLabel
+                  required
+                  component="span"
+                  sx={{ ...requiredLabelSx, mb: 2 }}
                 >
-                  <FormLabel
-                    required
-                    component="span"
-                    sx={{ ...requiredLabelSx, mb: 2 }}
-                  >
-                    Birth Weight
-                  </FormLabel>
+                  Birth Weight
+                </FormLabel>
+                <Box
+                  sx={{
+                    display: "flex",
+                    alignItems: "flex-start",
+                    flexWrap: "wrap",
+                    gap: 1,
+                  }}
+                >
                   <Box
                     sx={{
-                      display: "flex",
-                      alignItems: "flex-start",
-                      flexWrap: "wrap",
-                      gap: 1,
+                      width: 150,
                     }}
                   >
-                    <Box
+                    <TextField
+                      required
+                      size="small"
+                      type="number"
+                      // label="Birth Weight"
+                      value={birthDetails.birthWeight}
+                      error={Boolean(birthErrors.birthWeight)}
+                      onChange={(event) =>
+                        updateSection("birthDetails", {
+                          birthWeight: event.target.value,
+                        })
+                      }
                       sx={{
                         width: 150,
+                        "& .MuiOutlinedInput-root": { bgcolor: "#fff" },
                       }}
-                    >
-                      <TextField
-                        required
-                        size="small"
-                        type="number"
-                        // label="Birth Weight"
-                        value={birthDetails.birthWeight}
-                        error={Boolean(birthErrors.birthWeight)}
-                        onChange={(event) =>
-                          updateSection("birthDetails", {
-                            birthWeight: event.target.value,
-                          })
-                        }
-                        sx={{
-                          width: 150,
-                          "& .MuiOutlinedInput-root": { bgcolor: "#fff" },
-                        }}
-                      />
-                      <FieldError message={birthErrors.birthWeight} />
-                    </Box>
-                    <ToggleButtonGroup
-                      exclusive
-                      size="small"
-                      value={birthDetails.birthWeightUnit}
-                      aria-label="Birth weight unit"
-                      onChange={(_, nextValue: "kg" | "lb" | null) => {
-                        if (nextValue === "kg" || nextValue === "lb") {
-                          updateSection("birthDetails", {
-                            birthWeightUnit: nextValue,
-                          });
-                        }
-                      }}
-                      sx={[
-                        choiceSx,
-                        { "& .MuiToggleButton-root": { height: 40 } },
-                      ]}
-                    >
-                      <ToggleButton value="kg">KG</ToggleButton>
-                      <ToggleButton value="lb">LB</ToggleButton>
-                    </ToggleButtonGroup>
+                    />
+                    <FieldError message={birthErrors.birthWeight} />
                   </Box>
-                </Paper>
+                  <ToggleButtonGroup
+                    exclusive
+                    size="small"
+                    value={birthDetails.birthWeightUnit}
+                    aria-label="Birth weight unit"
+                    onChange={(_, nextValue: "kg" | "lb" | null) => {
+                      if (nextValue === "kg" || nextValue === "lb") {
+                        updateSection("birthDetails", {
+                          birthWeightUnit: nextValue,
+                        });
+                      }
+                    }}
+                    sx={[
+                      choiceSx,
+                      { "& .MuiToggleButton-root": { height: 40 } },
+                    ]}
+                  >
+                    <ToggleButton value="kg">KG</ToggleButton>
+                    <ToggleButton value="lb">LB</ToggleButton>
+                  </ToggleButtonGroup>
+                </Box>
+              </Paper>
 
-                <Paper
-                  component="article"
-                  variant="outlined"
-                  sx={clinicalCardSx}
+              <Paper component="article" variant="outlined" sx={clinicalCardSx}>
+                <Box
+                  sx={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    gap: 2,
+                  }}
                 >
+                  <FormLabel component="span" sx={requiredLabelSx}>
+                    Is the child dead?
+                  </FormLabel>
+                  <ToggleSwitch
+                    checked={birthDetails.isChildDead === "yes"}
+                    onChange={handleChildStatusChange}
+                    ariaLabel="Is the child dead?"
+                  />
+                </Box>
+                {birthDetails.isChildDead === "yes" && (
                   <Box
+                    data-crs-invalid={
+                      submitAttempted &&
+                      submissionErrors["birthDetails.dateOfDeath"]
+                        ? "true"
+                        : undefined
+                    }
+                    tabIndex={-1}
                     sx={{
-                      display: "flex",
-                      justifyContent: "space-between",
-                      alignItems: "center",
-                      gap: 2,
+                      ...conditionalSx,
                     }}
                   >
-                    <FormLabel component="span" sx={requiredLabelSx}>
-                      Is the child dead?
-                    </FormLabel>
-                    <ToggleSwitch
-                      checked={birthDetails.isChildDead === "yes"}
-                      onChange={handleChildStatusChange}
-                      ariaLabel="Is the child dead?"
-                    />
-                  </Box>
-                  {birthDetails.isChildDead === "yes" && (
-                    <Box
-                      data-crs-invalid={
+                    <DateField
+                      label="Date of Death"
+                      value={birthDetails.dateOfDeath}
+                      error={
                         submitAttempted &&
-                        submissionErrors["birthDetails.dateOfDeath"]
-                          ? "true"
-                          : undefined
+                        Boolean(submissionErrors["birthDetails.dateOfDeath"])
                       }
-                      tabIndex={-1}
-                      sx={{
-                        ...conditionalSx,
-                      }}
-                    >
-                      <DateField
-                        label="Date of Death"
-                        value={birthDetails.dateOfDeath}
-                        error={
-                          submitAttempted &&
-                          Boolean(submissionErrors["birthDetails.dateOfDeath"])
-                        }
-                        required
-                        onChange={(value) =>
-                          updateSection("birthDetails", { dateOfDeath: value })
-                        }
-                      />
-                      <FieldError message={birthErrors.dateOfDeath} />
-                    </Box>
-                  )}
-                </Paper>
-              </Box>
-            </SectionCard>
-          </Box>
-        )}
+                      required
+                      onChange={(value) =>
+                        updateSection("birthDetails", { dateOfDeath: value })
+                      }
+                    />
+                    <FieldError message={birthErrors.dateOfDeath} />
+                  </Box>
+                )}
+              </Paper>
+            </Box>
+          </SectionCard>
+        </Box>
       </Box>
     </Box>
   );
