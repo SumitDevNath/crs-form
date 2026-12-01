@@ -33,6 +33,8 @@ import PregnantWomanOutlinedIcon from "@mui/icons-material/PregnantWomanOutlined
 import FamilyRestroomOutlinedIcon from "@mui/icons-material/FamilyRestroomOutlined";
 import VaccinesOutlinedIcon from "@mui/icons-material/VaccinesOutlined";
 import WarningAmberOutlinedIcon from "@mui/icons-material/WarningAmberOutlined";
+import Exposure from "@mui/icons-material/Exposure";
+import InfoSharp from "@mui/icons-material/InfoSharp";
 
 // ----- Type definitions — crs.types.ts -----
 export type YesNo = "yes" | "no" | null;
@@ -279,8 +281,8 @@ export function getCRSScreeningState(data: CRSFormData) {
   };
 }
 
-export const CRS_SCREENING_MESSAGE =
-  "Based on the recorded findings, the child has none of the five Group A features and the mother did not report a maculopapular rash illness with fever during pregnancy. Under this form's screening rule, the suspected case does not meet the specified CRS screening criteria. This is not a definitive clinical diagnosis.";
+//xport const CRS_SCREENING_MESSAGE =
+//   "Based on the recorded findings, the child has none of the five Group A features and the mother did not report a maculopapular rash illness with fever during pregnancy. Under this form's screening rule, the suspected case does not meet the specified CRS screening criteria. This is not a definitive clinical diagnosis.";
 
 // ----- Validation — crsValidation.ts -----
 function isValidDateFormat(value: string): boolean {
@@ -1805,7 +1807,11 @@ function ClinicalInformationSection() {
         </Box>
 
         <Box sx={{ maxWidth: "740px", width: "100%" }}>
-          <SectionCard clinical title="Birth Details">
+          <SectionCard
+            clinical
+            title="Birth Details"
+            icon={<FamilyRestroomOutlinedIcon fontSize="small" />}
+          >
             <Box
               sx={{
                 display: "grid",
@@ -2095,7 +2101,7 @@ function MaternalHistorySection() {
       >
         <SectionCard
           title="Basic maternal information"
-          icon={<FamilyRestroomOutlinedIcon fontSize="small" />}
+          icon={<InfoSharp fontSize="small" />}
         >
           <Box sx={basicGridSx}>
             {numberFields.map((field) => (
@@ -2153,7 +2159,10 @@ function MaternalHistorySection() {
           </Box>
         </SectionCard>
 
-        <SectionCard title="Exposure during pregnancy">
+        <SectionCard
+          title="Exposure during pregnancy"
+          icon={<Exposure fontSize="small" />}
+        >
           <Box sx={exposureGridSx}>
             {exposureQuestions.map((question) => {
               const isYes = exposure[question.key] === "yes";
@@ -2477,9 +2486,9 @@ function CRSInvestigationForm() {
                 mb: 0.5,
               }}
             >
-              CRS screening criteria not met
+              CRS Case definition not met.
             </Typography>
-            <Typography
+            {/* <Typography
               sx={{
                 fontSize: CRS_FONT_SIZE.body,
                 color: "#694b19",
@@ -2487,7 +2496,7 @@ function CRSInvestigationForm() {
               }}
             >
               {CRS_SCREENING_MESSAGE}
-            </Typography>
+            </Typography> */}
           </Box>
         </Paper>
       )}
