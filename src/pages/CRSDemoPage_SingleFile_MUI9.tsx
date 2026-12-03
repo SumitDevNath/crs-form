@@ -36,7 +36,6 @@ import WarningAmberOutlinedIcon from "@mui/icons-material/WarningAmberOutlined";
 import Exposure from "@mui/icons-material/Exposure";
 import InfoSharp from "@mui/icons-material/InfoSharp";
 
-// ----- Type definitions — crs.types.ts -----
 export type YesNo = "yes" | "no" | null;
 export type BirthWeightUnit = "kg" | "lb";
 
@@ -49,7 +48,6 @@ export interface CongenitalHeartDiseaseTypes {
   othersSpecify: string;
 }
 
-// Group A: Clinical Information
 export interface CRSGroupA {
   congenitalHeartDisease: YesNo;
   congenitalHeartDiseaseTypes: CongenitalHeartDiseaseTypes;
@@ -59,7 +57,6 @@ export interface CRSGroupA {
   hearingImpairment: YesNo;
 }
 
-// Birth Details of Clinical Information
 export interface CRSBirthDetails {
   birthWeight: string;
   birthWeightUnit: BirthWeightUnit;
@@ -67,7 +64,6 @@ export interface CRSBirthDetails {
   dateOfDeath: string;
 }
 
-// Group B of Clinical Information
 export interface CRSGroupB {
   purpura: YesNo;
   splenomegaly: YesNo;
@@ -79,21 +75,17 @@ export interface CRSGroupB {
   otherAbnormalities: YesNo;
   otherAbnormalitiesDescription: string;
 }
-
-// CRS Clinical Information Full Form Data
 export interface CRSClinicalInformation {
   groupA: CRSGroupA;
   birthDetails: CRSBirthDetails;
   groupB: CRSGroupB;
 }
 
-// Basic Maternal History
 export interface CRSBasicMaternalInformation {
   motherAge: string;
   previousPregnancies: string;
 }
 
-// Maternal History - Exposure During Pregnancy
 export interface CRSExposureDuringPregnancy {
   exposedToRashIllness: YesNo;
   rubellaLaboratoryConfirmed: YesNo;
@@ -102,20 +94,16 @@ export interface CRSExposureDuringPregnancy {
   maternalRashPregnancyMonth: string;
 }
 
-// CRS Maternal History Full Form Data
 export interface CRSMaternalHistory {
   exposureDuringPregnancy: CRSExposureDuringPregnancy;
   basicInformation: CRSBasicMaternalInformation;
 }
 
-// The Measles vaccination-history component belongs to the host Facility Portal.
-// Its data is deliberately NOT duplicated in this CRS-specific form state.
 export interface CRSFormData {
   clinicalInformation: CRSClinicalInformation;
   maternalHistory: CRSMaternalHistory;
 }
 
-// ----- Initial data and question options — crs.constants.ts -----
 export const initialCRSFormData: CRSFormData = {
   clinicalInformation: {
     groupA: {
@@ -137,7 +125,7 @@ export const initialCRSFormData: CRSFormData = {
       birthWeight: "",
       birthWeightUnit: "kg",
       // status: "alive",
-      isChildDead: "no", // OFF initially; Date of Death becomes mandatory only when ON.
+      isChildDead: "no",
       dateOfDeath: "",
     },
     groupB: {
@@ -154,10 +142,10 @@ export const initialCRSFormData: CRSFormData = {
   },
   maternalHistory: {
     exposureDuringPregnancy: {
-      exposedToRashIllness: "no", // OFF initially; pregnancy month is mandatory only when ON.
+      exposedToRashIllness: "no",
       exposurePregnancyMonth: "",
       rubellaLaboratoryConfirmed: null,
-      maternalRashIllness: "no", // OFF by default; ON is "yes".
+      maternalRashIllness: "no",
       maternalRashPregnancyMonth: "",
     },
     basicInformation: {
@@ -189,7 +177,6 @@ export const groupBOptions = [
   { key: "otherAbnormalities", label: "Other Abnormalities" },
 ] as const;
 
-// Shared design tokens: one location for all CRS typography sizing and weights.
 export const CRS_FONT_SIZE = {
   helper: 14,
   small: 13,
@@ -218,7 +205,6 @@ const requiredLabelSx = {
   "&.Mui-focused": { color: "#0f172a" },
 } as const;
 
-// ----- Shared TextField styles — crs.styles.ts -----
 export const compactTextFieldSx = {
   "& .MuiInputBase-root": {
     fontSize: CRS_FONT_SIZE.body,
@@ -255,9 +241,6 @@ export const whiteTextFieldSx = {
   },
 };
 
-// The maternal rash switch starts OFF ("no") and is ON only for "yes".
-// Group A must have five answered questions before screening can exclude a case.
-// Group B appears only when all five have answers and at least one is Yes.
 export function getCRSScreeningState(data: CRSFormData) {
   const groupA = data.clinicalInformation.groupA;
   const answers: YesNo[] = [
@@ -281,10 +264,9 @@ export function getCRSScreeningState(data: CRSFormData) {
   };
 }
 
-//xport const CRS_SCREENING_MESSAGE =
+// export const CRS_SCREENING_MESSAGE =
 //   "Based on the recorded findings, the child has none of the five Group A features and the mother did not report a maculopapular rash illness with fever during pregnancy. Under this form's screening rule, the suspected case does not meet the specified CRS screening criteria. This is not a definitive clinical diagnosis.";
 
-// ----- Validation — crsValidation.ts -----
 function isValidDateFormat(value: string): boolean {
   return /^\d{2}-\d{2}-\d{4}$/.test(value);
 }
@@ -449,7 +431,6 @@ export function validateCRSForm(formData: CRSFormData): CRSValidationResult {
     formData.maternalHistory;
 
   if (screening.notConfirmed) {
-    // This pathway is stopped by screening. Hidden/unnecessary fields are not validated.
     return { errors, isValid: false };
   }
 
@@ -477,7 +458,6 @@ export function validateCRSForm(formData: CRSFormData): CRSValidationResult {
     if (error) errors.clinicalInformation.birthDetails.dateOfDeath = error;
   }
 
-  // Do not validate Group B until it is actually visible.
   if (
     screening.showGroupB &&
     groupB.otherAbnormalities === "yes" &&
@@ -515,7 +495,6 @@ export function validateCRSForm(formData: CRSFormData): CRSValidationResult {
   return { errors, isValid: !containsError(errors) };
 }
 
-// ----- Submit-only completeness validation -----
 type CRSSubmissionErrors = Record<string, string>;
 
 function getCRSSubmissionErrors(
@@ -555,7 +534,6 @@ function getCRSSubmissionErrors(
     add(`groupA.${key}`, missingChoice(groupA[key]));
   }
 
-  // This is why hidden Group B cards can no longer cause submit-time errors.
   if (screening.showGroupB) {
     for (const { key } of groupBOptions) {
       add(`groupB.${key}`, missingChoice(groupB[key]));
@@ -567,7 +545,6 @@ function getCRSSubmissionErrors(
   }
 
   add("birthDetails.birthWeight", clinicalErrors.birthDetails.birthWeight);
-  // The child-death switch is optional and starts OFF; only Date of Death is required when ON.
   add("birthDetails.dateOfDeath", clinicalErrors.birthDetails.dateOfDeath);
   add("maternal.motherAge", maternalErrors.basicInformation.motherAge);
   add(
@@ -592,7 +569,6 @@ function getCRSSubmissionErrors(
   return result;
 }
 
-// Change the border only for invalid fields after Submit Now is pressed.
 const invalidCardSx = { borderColor: "#d32f2f", borderWidth: "2px" } as const;
 
 // ----- Weight conversion — weightConversion.ts -----
@@ -614,10 +590,6 @@ export function convertWeightToPounds(
 
   return Number(pounds.toFixed(2));
 }
-
-// ----- Reusable CRS UI field components (all in this file) -----
-
-// CheckboxField (inlined from CheckboxField(3).tsx)
 interface CheckboxFieldProps {
   label: string;
   checked: boolean;
@@ -660,7 +632,6 @@ export function CheckboxField({
   );
 }
 
-// DateField (inlined from DateField(3).tsx)
 interface DateFieldProps {
   label?: string;
   value: string;
@@ -790,7 +761,6 @@ export function DateField({
   );
 }
 
-// FieldError (inlined from FieldError(3).tsx)
 interface FieldErrorProps {
   message?: string;
 }
@@ -815,7 +785,6 @@ export function FieldError({ message }: FieldErrorProps) {
   );
 }
 
-// SectionHeader (inlined from SectionHeader(2).tsx)
 interface SectionHeaderProps {
   image: string;
   title: string;
@@ -933,7 +902,6 @@ export function SectionHeader({
   );
 }
 
-// SubsectionCard (inlined from SubsectionCard(2).tsx)
 interface SubsectionCardProps {
   title?: string;
   children: ReactNode;
@@ -994,7 +962,6 @@ export function SubsectionCard({
   );
 }
 
-// ToggleSwitch (inlined from ToggleSwitch(3).tsx)
 interface ToggleSwitchProps {
   checked: boolean;
   onChange: (checked: boolean) => void;
@@ -1066,7 +1033,6 @@ export function ToggleSwitch({
   );
 }
 
-// YesNoField (inlined from YesNoField(3).tsx)
 interface YesNoFieldProps {
   name: string;
   label: string;
@@ -1191,7 +1157,6 @@ export function YesNoField({
   );
 }
 
-// ----- Form state and validation -----
 interface CRSFormContextValue {
   formData: CRSFormData;
   setFormData: Dispatch<SetStateAction<CRSFormData>>;
@@ -1287,8 +1252,6 @@ export function useCRSForm() {
   return context;
 }
 
-// ----- Clinical, maternal, and vaccination sections -----
-// Clinical Information
 const clinicalCardSx = {
   p: { xs: 2, sm: 2 },
   border: "1px solid #cfd4de",
@@ -1960,7 +1923,6 @@ function ClinicalInformationSection() {
   );
 }
 
-// Maternal History
 const maternalSectionSx = {
   ...clinicalSectionSx,
   p: { xs: 2, sm: 2 },
@@ -2300,8 +2262,6 @@ function MaternalHistorySection() {
   );
 }
 
-// Shared vaccination components are owned by the Measles / Facility Portal developers.
-// A placeholder is intentional: do not create or validate duplicate fields here.
 function SharedVaccinationPlaceholder({
   scope,
 }: {
@@ -2398,7 +2358,6 @@ function CaseVaccinationHistorySection() {
   );
 }
 
-// Main CRS form composition
 const sections = [
   { id: "clinical", Component: ClinicalInformationSection },
   { id: "maternal", Component: MaternalHistorySection },
@@ -2430,7 +2389,6 @@ function CRSInvestigationForm() {
   }, [submitCount]);
 
   const handleSubmit = () => {
-    // Valid form: intentionally no operation, as requested.
     if (screening.notConfirmed || Object.keys(submissionErrors).length === 0)
       return;
     setSubmitAttempted(true);
@@ -2524,7 +2482,6 @@ function CRSInvestigationForm() {
   );
 }
 
-// ----- Demo page and development state panel -----
 function CRSFormDebugOutput() {
   const { formData, isValid } = useCRSForm();
   const screening = getCRSScreeningState(formData);
